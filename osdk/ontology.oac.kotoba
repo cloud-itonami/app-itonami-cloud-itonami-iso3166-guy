@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-guy
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.guyanamarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-guy")
+  (:iri-base "https://itonami.cloud/ns/guyana-market-entry-compliance#")
+
+  (class :guyana-market-entry-compliance/OperatorEntity
+    (:extends [:kotoba/Resource])
+    (:implements [:guyana-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :guyana-market-entry-compliance/entityId)
+    (:required [:guyana-market-entry-compliance/entityId :guyana-market-entry-compliance/legalName :guyana-market-entry-compliance/incorporationJurisdiction :guyana-market-entry-compliance/incorporationDate :guyana-market-entry-compliance/isForeignEntity :guyana-market-entry-compliance/primarySectorCode])
+    (:invariant "An OperatorEntity must have a valid incorporationJurisdiction and a non-null legalName before any ProcurementRegistration can be filed.")
+    (:meaning "Invariant gate that determines whether an operator entity is eligible to begin the Guyana market-entry compliance workflow."))
+
+  (class :guyana-market-entry-compliance/ProcurementRegistration
+    (:extends [:kotoba/Resource])
+    (:implements [:guyana-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :guyana-market-entry-compliance/registrationId)
+    (:required [:guyana-market-entry-compliance/registrationId :guyana-market-entry-compliance/registrationStatus :guyana-market-entry-compliance/registrationDate :guyana-market-entry-compliance/expiryDate :guyana-market-entry-compliance/vendorCategory :guyana-market-entry-compliance/isRenewalRequired :guyana-market-entry-compliance/entityId])
+    (:invariant "A phase with isBlocking=true must have phaseOrder strictly less than all subsequent phases, and no phase may advance until all lower-ordered")
+    (:meaning "Sequencing invariant that enforces the correct order of ComplianceGovernorPhase transitions."))
+
+  (class :guyana-market-entry-compliance/TaxRegistration
+    (:extends [:kotoba/Resource])
+    (:implements [:guyana-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :guyana-market-entry-compliance/taxRegId)
+    (:required [:guyana-market-entry-compliance/taxRegId :guyana-market-entry-compliance/tinNumber :guyana-market-entry-compliance/registrationDate :guyana-market-entry-compliance/taxCategory :guyana-market-entry-compliance/filingFrequency :guyana-market-entry-compliance/isCompliant :guyana-market-entry-compliance/entityId])
+    (:invariant "Obligations with severity='mandatory' must be fulfilled before the associated ProcurementRegistration can reach status='active'; sector-gate")
+    (:meaning "Classification invariant that governs how RegulatoryObligation records are prioritized and enforced."))
+
+  (class :guyana-market-entry-compliance/RegulatoryObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:guyana-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :guyana-market-entry-compliance/obligationId)
+    (:required [:guyana-market-entry-compliance/obligationId :guyana-market-entry-compliance/statutoryBasis :guyana-market-entry-compliance/obligationDescription :guyana-market-entry-compliance/deadline :guyana-market-entry-compliance/isFulfilled :guyana-market-entry-compliance/severity :guyana-market-entry-compliance/registrationId :guyana-market-entry-compliance/phaseId])
+    (:invariant "Once an AuditLedgerEntry is recorded with isVerified=true, no subsequent action may modify its payloadHash, eventTimestamp, or actorIdentity")
+    (:meaning "Integrity invariant ensuring the audit ledger is append-only and tamper-evident."))
+
+  (class :guyana-market-entry-compliance/ComplianceGovernorPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:guyana-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :guyana-market-entry-compliance/phaseId)
+    (:required [:guyana-market-entry-compliance/phaseId :guyana-market-entry-compliance/phaseName :guyana-market-entry-compliance/phaseOrder :guyana-market-entry-compliance/isBlocking :guyana-market-entry-compliance/requiresApproval :guyana-market-entry-compliance/estimatedDurationDays])
+    (:invariant "A ProcurementRegistration cannot be filed for an OperatorEntity whose associated TaxRegistration has isCompliant=false or whose tinNumber is")
+    (:meaning "Cross-object invariant linking GRA tax registration status to procurement registration eligibility."))
+
+  (class :guyana-market-entry-compliance/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:guyana-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :guyana-market-entry-compliance/entryId)
+    (:required [:guyana-market-entry-compliance/entryId :guyana-market-entry-compliance/eventType :guyana-market-entry-compliance/eventTimestamp :guyana-market-entry-compliance/actorIdentity :guyana-market-entry-compliance/payloadHash :guyana-market-entry-compliance/isVerified :guyana-market-entry-compliance/phaseId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable, append-only audit record capturing a state transition or compliance event in the operator's market-entry journey."))
+
+  (relation :guyana-market-entry-compliance/operatorHasRegistration
+    (:from :guyana-market-entry-compliance/OperatorEntity)
+    (:to :guyana-market-entry-compliance/ProcurementRegistration)
+    (:foreign-key :guyana-market-entry-compliance/entityId))
+
+  (relation :guyana-market-entry-compliance/operatorHasTaxRegistration
+    (:from :guyana-market-entry-compliance/OperatorEntity)
+    (:to :guyana-market-entry-compliance/TaxRegistration)
+    (:foreign-key :guyana-market-entry-compliance/entityId))
+
+  (relation :guyana-market-entry-compliance/registrationCarriesObligation
+    (:from :guyana-market-entry-compliance/ProcurementRegistration)
+    (:to :guyana-market-entry-compliance/RegulatoryObligation)
+    (:foreign-key :guyana-market-entry-compliance/registrationId))
+
+  (relation :guyana-market-entry-compliance/governorPhaseTracksObligation
+    (:from :guyana-market-entry-compliance/ComplianceGovernorPhase)
+    (:to :guyana-market-entry-compliance/RegulatoryObligation)
+    (:foreign-key :guyana-market-entry-compliance/phaseId))
+
+  (relation :guyana-market-entry-compliance/phaseProducesAuditEntry
+    (:from :guyana-market-entry-compliance/ComplianceGovernorPhase)
+    (:to :guyana-market-entry-compliance/AuditLedgerEntry)
+    (:foreign-key :guyana-market-entry-compliance/phaseId))
+
+  (action :guyana-market-entry-compliance/file-npta-registration
+    (:target :guyana-market-entry-compliance/ProcurementRegistration)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Initiates a new NPTA procurement registration for the operator, validating prerequisite DCRA incorporation and GRA TIN before submission."))
+
+  (action :guyana-market-entry-compliance/advance-governor-phase
+    (:target :guyana-market-entry-compliance/ComplianceGovernorPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions the Market-Entry Compliance Governor state machine to the next phase, enforcing blocking dependencies and approval gates."))
+
+  (action :guyana-market-entry-compliance/fulfill-regulatory-obligation
+    (:target :guyana-market-entry-compliance/RegulatoryObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a regulatory obligation as fulfilled after evidence of compliance has been submitted and verified."))
+
+  (action :guyana-market-entry-compliance/record-audit-entry
+    (:target :guyana-market-entry-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends a new immutable entry to the audit ledger, computing the payload hash and linking to the triggering governor phase."))
+
+  (action :guyana-market-entry-compliance/renew-gra-tax-registration
+    (:target :guyana-market-entry-compliance/TaxRegistration)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Initiates the renewal process for an expiring GRA TIN registration, updating filing frequency and compliance status."))
+
+)

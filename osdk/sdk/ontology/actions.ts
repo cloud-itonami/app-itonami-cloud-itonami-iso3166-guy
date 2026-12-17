@@ -1,5 +1,3 @@
-export { advanceGovernorPhase } from './actions/advanceGovernorPhase.js';
-export { fileNptaRegistration } from './actions/fileNptaRegistration.js';
-export { fulfillRegulatoryObligation } from './actions/fulfillRegulatoryObligation.js';
-export { recordAuditEntry } from './actions/recordAuditEntry.js';
-export { renewGraTaxRegistration } from './actions/renewGraTaxRegistration.js';
+export { confirmTaxonomyScheme } from './actions/confirmTaxonomyScheme.js';
+export { recordCrosswalkEdge } from './actions/recordCrosswalkEdge.js';
+export { registerConceptNode } from './actions/registerConceptNode.js';
